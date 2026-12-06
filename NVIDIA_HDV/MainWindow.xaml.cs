@@ -33,10 +33,15 @@ namespace NVIDIA_HDV
         private readonly string[] htmllist = null;
         private readonly string[] uicsslist = null;
         private readonly string[] csslist = null;
+        private readonly string[] sourcelist = null;
+
+        private volatile bool mainfunc = false;
+        private bool debugflag = false;
+        private volatile uint debugfunc = 0U;
 
         private volatile bool closeflag = false;
 
-        public MainWindow(Window owner, string httpsurl, string jsurl, string jsfile, Regex regex, string[] htmllist, string[] uicsslist, string[] csslist, bool DNS = false)
+        public MainWindow(Window owner, string httpsurl, string jsurl, string jsfile, Regex regex, string[] htmllist, string[] uicsslist, string[] csslist, string[] sourcelist, bool DNS = false)
         {
             InitializeComponent();
             this.Owner = owner;
@@ -51,10 +56,12 @@ namespace NVIDIA_HDV
             this.HTTPSURL = httpsurl ?? string.Empty;
             this.JSURL = jsurl ?? string.Empty;
             this.JSFILE = jsfile ?? string.Empty;
+            this.regex = regex;
             this.htmllist = htmllist;
             this.uicsslist = uicsslist;
-            this.regex = regex;
             this.csslist = csslist;
+            this.sourcelist = sourcelist;
+            this.debugflag = sourcelist.Length <= 33;
             this.MouseLeftButtonDown += (s, e) => MLBD = e.OriginalSource;
             this.MouseRightButtonDown += (s, e) => MRBD = e.OriginalSource;
             this.TITLE.MouseLeftButtonDown += (s, e) =>
@@ -470,8 +477,11 @@ namespace NVIDIA_HDV
                         e.Response = this.WebView24WPF.CoreWebView2.Environment.CreateWebResourceResponse(
                             stream, 200, "OK", "Content-Type: application/javascript; charset=utf-8"
                         );
+                        mainfunc = true;
+                        FlushData();
                     }
                 }
+                catch (Exception) { }
                 finally
                 {
                     deferral.Complete();
@@ -479,7 +489,8 @@ namespace NVIDIA_HDV
             }
             else
             {
-                if ((regex != null && regex.IsMatch(e.Request.Uri)) || htmllist.Contains(e.Request.Uri))
+                bool regexflag = regex != null && regex.IsMatch(e.Request.Uri);
+                if (regexflag || htmllist.Contains(e.Request.Uri))
                 {
                     var deferral = e.GetDeferral();
                     try
@@ -492,6 +503,15 @@ namespace NVIDIA_HDV
                             e.Response = this.WebView24WPF.CoreWebView2.Environment.CreateWebResourceResponse(
                                 stream, 200, "OK", "Content-Type: text/html; charset=utf-8"
                             );
+                            if (debugflag)
+                            {
+                                int index = regexflag ? Array.IndexOf(sourcelist, "*") : Array.IndexOf(sourcelist, e.Request.Uri);
+                                if (index > 0)
+                                {
+                                    debugfunc |= (1U << (index - 1));
+                                    FlushData();
+                                }
+                            }
                         }
                     }
                     catch (Exception) { }
@@ -513,6 +533,15 @@ namespace NVIDIA_HDV
                             e.Response = this.WebView24WPF.CoreWebView2.Environment.CreateWebResourceResponse(
                                 stream, 200, "OK", "Content-Type: text/css; charset=utf-8"
                             );
+                            if (debugflag)
+                            {
+                                int index = Array.IndexOf(sourcelist, e.Request.Uri);
+                                if (index > 0)
+                                {
+                                    debugfunc |= (1U << (index - 1));
+                                    FlushData();
+                                }
+                            }
                         }
                     }
                     catch (Exception) { }
@@ -534,6 +563,15 @@ namespace NVIDIA_HDV
                             e.Response = this.WebView24WPF.CoreWebView2.Environment.CreateWebResourceResponse(
                                 stream, 200, "OK", "Content-Type: text/css; charset=utf-8"
                             );
+                            if (debugflag)
+                            {
+                                int index = Array.IndexOf(sourcelist, e.Request.Uri);
+                                if (index > 0)
+                                {
+                                    debugfunc |= (1U << (index - 1));
+                                    FlushData();
+                                }
+                            }
                         }
                     }
                     catch (Exception) { }
@@ -543,6 +581,18 @@ namespace NVIDIA_HDV
                     }
                 }
             }
+        }
+
+        private void FlushData()
+        {
+            this.Dispatcher.Invoke(() =>
+            {
+                bool _1 = mainfunc;
+                uint _2 = debugfunc;
+                this.Status.Foreground = _1 ? (SolidColorBrush)this.Resources["Green"] : (SolidColorBrush)this.Resources["Normal"];
+                this.Status.Text = _1 ? "已生效" : "未生效";
+                this.Code.Text = $"0x{_2:x8}";
+            });
         }
 
 

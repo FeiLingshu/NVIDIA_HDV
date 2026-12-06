@@ -124,6 +124,10 @@ namespace NVIDIA_HDV
             List<string> htmllist = new List<string>();
             List<string> uicsslist = new List<string>();
             List<string> csslist = new List<string>();
+            List<string> sourcelist = new List<string>
+            {
+                null
+            };
             this.Loaded += (s, e) =>
             {
                 Task.Run(async () =>
@@ -137,6 +141,7 @@ namespace NVIDIA_HDV
                         if (result.IsCompleted && !string.IsNullOrEmpty(result.Result.Trim()) && IsValidUrl(result.Result.Trim()))
                         {
                             HTTPPATH = result.Result.Trim();
+                            sourcelist[0] = HTTPPATH;
                             var result_1 = FetchHtmlAsync(Http, result.Result.Trim());
                             await result_1;
                             if (result_1.IsCompleted && !string.IsNullOrEmpty(result_1.Result.Trim()))
@@ -164,19 +169,23 @@ namespace NVIDIA_HDV
                                 if (url.EndsWith("/"))
                                 {
                                     htmllist.Add(url);
-                                }
-                                else if (url.EndsWith("*kaizen"))
-                                {
-                                    uicsslist.Add(url.Substring(0, url.Length - 7));
+                                    sourcelist.Add(url);
                                 }
                                 else if (url.EndsWith("*"))
                                 {
                                     htmlregex = new Regex($"^{url.Substring(0, url.Length - 1)}{@"\d+/$"}");
                                     htmllist.Add($"{url}/");
+                                    sourcelist.Add("*");
+                                }
+                                else if (url.EndsWith("*kaizen"))
+                                {
+                                    uicsslist.Add(url.Substring(0, url.Length - 7));
+                                    sourcelist.Add(url.Substring(0, url.Length - 7));
                                 }
                                 else
                                 {
                                     csslist.Add(url);
+                                    sourcelist.Add(url);
                                 }
                             }
                         }
@@ -315,7 +324,7 @@ namespace NVIDIA_HDV
                             this.Hide();
                             try
                             {
-                                new MainWindow(this, "https://www.nvidia.cn/drivers", HTTPPATH, _, htmlregex, htmllist.ToArray(), uicsslist.ToArray(), csslist.ToArray(), !string.IsNullOrWhiteSpace(DNSpath)).ShowDialog();
+                                new MainWindow(this, "https://www.nvidia.cn/drivers", HTTPPATH, _, htmlregex, htmllist.ToArray(), uicsslist.ToArray(), csslist.ToArray(), sourcelist.ToArray(), !string.IsNullOrWhiteSpace(DNSpath)).ShowDialog();
                                 GC.Collect(2, GCCollectionMode.Forced, blocking: false, compacting: false);
                             }
                             catch (Exception exp)
@@ -434,10 +443,13 @@ namespace NVIDIA_HDV
                 HashSet<string> strings = new HashSet<string>(match.Groups[2].Value.Split(new char[1] { ' ' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
                 if ((strings.Contains("nav-header") && strings.Contains("desktop-nav"))
                     || strings.Contains("global-footer-container")
-                    || strings.Contains("global-footer")
-                    || (strings.Count == 1 && strings.Contains("color-black")))
+                    || strings.Contains("global-footer"))
                 {
                     return $"{match.Groups[1].Value}nv-dark {match.Groups[2].Value}{match.Groups[3].Value}";
+                }
+                if (strings.Count == 1 && strings.Contains("color-black"))
+                {
+                    return $"{match.Groups[1].Value}color-black-dark{match.Groups[3].Value}";
                 }
                 if (strings.Count == 1 && strings.Contains("description"))
                 {
